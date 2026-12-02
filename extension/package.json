@@ -1,0 +1,21 @@
+{
+  "name": "videovault-extension",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VideoVault — floating glassmorphic control bar for every HTML5 video (Manifest V3).",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "zip": "node scripts/build.mjs && node scripts/zip.mjs",
+    "check": "npm run typecheck && npm run build"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "esbuild": "^0.24.0",
+    "fflate": "^0.8.2",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2"
+  }
+}

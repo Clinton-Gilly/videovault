@@ -1,0 +1,16 @@
+{
+  "name": "videovault",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VideoVault monorepo — Manifest V3 Chrome extension (/extension) + Next.js companion dashboard (/web).",
+  "scripts": {
+    "install:all": "npm --prefix extension install && npm --prefix web install",
+    "build:extension": "npm --prefix extension run build",
+    "zip:extension": "npm --prefix extension run zip",
+    "typecheck:extension": "npm --prefix extension run typecheck",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build",
+    "lint:web": "npm --prefix web run lint",
+    "build": "npm run typecheck:extension && npm run zip:extension && npm run lint:web && npm run build:web"
+  }
+}

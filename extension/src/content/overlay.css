@@ -1,0 +1,246 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Everything lives in a closed-off Shadow DOM; page styles never leak in, ours never leak out. */
+:host {
+  all: initial;
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  z-index: 2147483647 !important;
+  display: block !important;
+  pointer-events: none;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+  contain: layout style;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0 solid transparent;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: none;
+  outline: none;
+}
+
+button {
+  cursor: pointer;
+  user-select: none;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+@layer components {
+  .vv-root {
+    @apply pointer-events-auto absolute right-0 top-0 flex flex-col items-end gap-2;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+    transform-origin: top right;
+    transition: opacity 180ms ease, transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  }
+  .vv-root[data-visible='true'] {
+    opacity: 1;
+    transform: none;
+  }
+  .vv-root[data-visible='false'] {
+    @apply pointer-events-none;
+  }
+
+  .vv-glass {
+    background:
+      linear-gradient(rgba(14, 12, 32, 0.66), rgba(14, 12, 32, 0.66)) padding-box,
+      linear-gradient(120deg, #22d3ee, #8b5cf6 40%, #fb7185 75%, #fbbf24) border-box;
+    border: 1.5px solid transparent;
+    backdrop-filter: blur(16px) saturate(1.7);
+    -webkit-backdrop-filter: blur(16px) saturate(1.7);
+    box-shadow:
+      0 10px 30px -10px rgba(0, 0, 0, 0.65),
+      0 0 0 1px rgba(255, 255, 255, 0.04) inset,
+      0 0 24px -8px rgba(139, 92, 246, 0.6);
+  }
+
+  .vv-bar {
+    @apply vv-glass flex items-center gap-0.5 rounded-full p-1;
+  }
+
+  .vv-brand {
+    @apply mx-1 flex h-6 w-6 items-center justify-center rounded-full text-white;
+    background: conic-gradient(from 200deg, #22d3ee, #8b5cf6, #fb7185, #fbbf24, #22d3ee);
+    animation: vv-spin 9s linear infinite;
+  }
+
+  .vv-btn {
+    @apply relative flex h-8 min-w-[32px] items-center justify-center gap-1 rounded-full px-2 text-white/90 transition-all duration-150;
+  }
+  .vv-btn:hover {
+    @apply bg-white/15 text-white;
+    transform: translateY(-1px);
+  }
+  .vv-btn:active {
+    transform: scale(0.94);
+  }
+  .vv-btn[data-active='true'] {
+    @apply text-white;
+    background: linear-gradient(135deg, rgba(34, 211, 238, 0.9), rgba(139, 92, 246, 0.9));
+    box-shadow: 0 0 14px -2px rgba(34, 211, 238, 0.7);
+  }
+  .vv-btn[data-flag='true']::after {
+    content: '';
+    @apply absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-vamber;
+    box-shadow: 0 0 6px #fbbf24;
+  }
+  .vv-rate {
+    @apply text-[11px] font-bold tabular-nums tracking-tight;
+  }
+
+  .vv-panel {
+    @apply vv-glass w-[292px] rounded-2xl p-3;
+    animation: vv-pop 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  .vv-panel[hidden] {
+    display: none;
+  }
+  .vv-title {
+    @apply mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70;
+  }
+  .vv-title b {
+    @apply bg-gradient-to-r from-vcyan via-vviolet to-vcoral bg-clip-text text-[13px] normal-case tracking-normal text-transparent;
+  }
+  .vv-row {
+    @apply flex flex-wrap items-center gap-1.5;
+  }
+  .vv-pill {
+    @apply rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white/90 transition-all duration-150;
+  }
+  .vv-pill:hover {
+    @apply border-white/40 bg-white/20;
+  }
+  .vv-pill[data-active='true'] {
+    @apply border-transparent text-slate-950;
+    background: linear-gradient(135deg, #22d3ee, #a78bfa);
+  }
+  .vv-pill.vv-coral[data-active='true'] {
+    background: linear-gradient(135deg, #fb7185, #fbbf24);
+  }
+  .vv-action {
+    @apply flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-semibold text-slate-950 transition-all duration-150;
+    background: linear-gradient(135deg, #22d3ee, #8b5cf6);
+  }
+  .vv-action:hover {
+    filter: brightness(1.1) saturate(1.1);
+    transform: translateY(-1px);
+  }
+  .vv-action.vv-alt {
+    @apply text-white;
+    background: linear-gradient(135deg, #fb7185, #f59e0b);
+  }
+  .vv-action.vv-ghost {
+    @apply border border-white/15 bg-white/10 text-white;
+    background-image: none;
+  }
+  .vv-label {
+    @apply mb-1 mt-3 flex items-center justify-between text-[11px] text-white/70;
+  }
+  .vv-label output {
+    @apply font-bold tabular-nums text-white;
+  }
+  .vv-note {
+    @apply mt-2 rounded-lg bg-white/5 px-2 py-1.5 text-[10.5px] leading-snug text-white/65;
+  }
+  .vv-warn {
+    @apply mt-2 rounded-lg border border-vamber/40 bg-vamber/10 px-2 py-1.5 text-[10.5px] leading-snug text-amber-100;
+  }
+  .vv-src {
+    @apply mt-1 truncate rounded-lg bg-black/30 px-2 py-1 font-mono text-[10px] text-cyan-200/90;
+  }
+
+  .vv-range {
+    @apply w-full cursor-pointer appearance-none bg-transparent;
+    height: 18px;
+  }
+  .vv-range::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #22d3ee, #8b5cf6, #fb7185, #fbbf24);
+  }
+  .vv-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    margin-top: -5px;
+    height: 16px;
+    width: 16px;
+    border-radius: 999px;
+    background: #fff;
+    border: 3px solid #8b5cf6;
+    box-shadow: 0 0 10px rgba(139, 92, 246, 0.8);
+  }
+
+  .vv-track {
+    @apply relative mt-3 h-2.5 w-full overflow-hidden rounded-full bg-white/10;
+  }
+  .vv-region {
+    @apply absolute inset-y-0 rounded-full;
+    background: linear-gradient(90deg, #22d3ee, #8b5cf6, #fb7185);
+    box-shadow: 0 0 12px rgba(139, 92, 246, 0.8);
+  }
+  .vv-head {
+    @apply absolute inset-y-[-2px] w-[3px] rounded-full bg-white;
+    box-shadow: 0 0 8px #fff;
+  }
+  .vv-times {
+    @apply mt-1 flex justify-between font-mono text-[10px] text-white/60;
+  }
+
+  .vv-toast {
+    @apply vv-glass max-w-[292px] rounded-xl px-3 py-2 text-[11.5px] font-medium text-white;
+    animation: vv-pop 200ms ease;
+  }
+  .vv-toast[hidden] {
+    display: none;
+  }
+  .vv-toast[data-tone='error'] {
+    background:
+      linear-gradient(rgba(60, 10, 24, 0.82), rgba(60, 10, 24, 0.82)) padding-box,
+      linear-gradient(120deg, #fb7185, #fbbf24) border-box;
+  }
+}
+
+@keyframes vv-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vv-spin {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
