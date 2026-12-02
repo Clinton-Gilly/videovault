@@ -1,10 +1,19 @@
 // One VideoController per detected <video>: renders the floating glass bar + feature panels.
-import { sendToBackground, type VVResponse } from '../shared/messages';
+import { sendToBackground, type HelperFormat, type VVResponse } from '../shared/messages';
 import { sanitizeFilename, type Settings } from '../shared/settings';
 import { AUDIO_PRESETS, AudioEngine, type AudioPreset } from './audio';
 import { clamp, fileTimestamp, formatPreciseTime, formatRate, formatTime, h, icon, nextFrame } from './dom';
 
 type PanelId = 'download' | 'speed' | 'loop' | 'audio' | 'filters';
+
+const DL_FORMATS: { id: HelperFormat; label: string }[] = [
+  { id: '1080', label: '1080p MP4' },
+  { id: 'best', label: 'Best 4K' },
+  { id: '720', label: '720p' },
+  { id: 'audio', label: 'MP3 Audio' },
+];
+
+const MSE_HOST_RE = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com|twitch\.tv|tiktok\.com|x\.com|twitter\.com|instagram\.com|facebook\.com|reddit\.com|dailymotion\.com|bilibili\.com)$/i;
 
 export interface ControllerEnv {
   settings(): Settings;
@@ -63,6 +72,15 @@ export class VideoController {
   private warmPill!: HTMLButtonElement;
   private saveModeNote!: HTMLDivElement;
   private srcLabel!: HTMLDivElement;
+  private helperBadge!: HTMLButtonElement;
+  private formatPills: HTMLButtonElement[] = [];
+  private dlFormat: HelperFormat = '1080';
+  private dlProgressWrap!: HTMLDivElement;
+  private dlProgressFill!: HTMLDivElement;
+  private dlProgressText!: HTMLDivElement;
+  private dlSetupBtn!: HTMLButtonElement;
+  private dlBusy = false;
+  private dlTimer = 0;
   private toastEl!: HTMLDivElement;
 
   constructor(
@@ -112,6 +130,8 @@ export class VideoController {
     this.disposers.forEach((d) => d());
     this.disposers.length = 0;
     window.clearTimeout(this.toastTimer);
+    window.clearTimeout(this.dlTimer);
+    this.dlBusy = false;
     this.restoreFilter();
     this.host.remove();
   }
@@ -146,7 +166,7 @@ export class VideoController {
       r.left < vw - 40;
 
     const inside = pointerX >= r.left && pointerX <= r.right && pointerY >= r.top && pointerY <= r.bottom;
-    if (inside || this.hostHovered) this.lastActivity = now;
+    if (inside || this.hostHovered || this.dlBusy) this.lastActivity = now;
     const autoHide = this.env.settings().autoHide;
     const show = eligible && (!autoHide || now - this.lastActivity < LINGER_MS);
 
@@ -215,18 +235,64 @@ export class VideoController {
   private buildPanels(): HTMLDivElement[] {
     // Download
     this.srcLabel = h('div', { class: 'vv-src' }, '…');
+    this.helperBadge = h(
+      'button',
+      {
+        class: 'vv-badge',
+        type: 'button',
+        title: 'Check or configure local yt-dlp helper',
+        onclick: () => void this.checkHelperOrOpenSetup(),
+      },
+      '● Checking…',
+    );
+    this.formatPills = DL_FORMATS.map((f) =>
+      h(
+        'button',
+        {
+          class: 'vv-pill',
+          type: 'button',
+          'data-active': String(f.id === this.dlFormat),
+          onclick: () => this.setDlFormat(f.id),
+        },
+        f.label,
+      ),
+    );
+    this.dlProgressFill = h('div', { class: 'vv-dl-fill', style: 'width:4%' });
+    this.dlProgressText = h('div', { style: 'margin-top:5px;font-size:10.5px;color:rgba(255,255,255,0.85)' }, 'Starting…');
+    this.dlProgressWrap = h(
+      'div',
+      { class: 'vv-dl-bar', hidden: true },
+      h('div', { style: 'height:8px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden' }, this.dlProgressFill),
+      this.dlProgressText,
+    );
+    this.dlSetupBtn = h(
+      'button',
+      {
+        class: 'vv-action vv-alt',
+        type: 'button',
+        hidden: true,
+        style: 'margin-top:8px;width:100%',
+        onclick: () => void sendToBackground({ type: 'vv:open-dashboard', path: '/helper' }),
+      },
+      icon('server', 14),
+      'Open Local Helper Setup Guide',
+    );
     this.saveModeNote = h('div', { class: 'vv-note' });
     const download = this.panel(
       'download',
       'Smart Downloader',
-      h('div', { class: 'vv-label' }, 'Detected source'),
+      h('div', { class: 'vv-label', style: 'margin-top:0' }, h('span', {}, 'Detected source'), this.helperBadge),
       this.srcLabel,
+      h('div', { class: 'vv-label' }, 'Quality / format'),
+      h('div', { class: 'vv-row' }, ...this.formatPills),
       h(
         'div',
         { class: 'vv-row', style: 'margin-top:10px' },
         h('button', { class: 'vv-action', type: 'button', onclick: () => void this.download() }, icon('download', 14), 'Save video'),
-        h('button', { class: 'vv-action vv-alt', type: 'button', onclick: () => void this.sendToHelper() }, icon('server', 14), 'Local helper'),
+        h('button', { class: 'vv-action vv-alt', type: 'button', title: 'Force download via local yt-dlp helper', onclick: () => void this.sendToHelper() }, icon('server', 14), 'yt-dlp'),
       ),
+      this.dlProgressWrap,
+      this.dlSetupBtn,
       this.saveModeNote,
     );
 
@@ -390,10 +456,41 @@ export class VideoController {
     return 'mp4';
   }
 
+  private setDlFormat(fmt: HelperFormat): void {
+    this.dlFormat = fmt;
+    this.formatPills.forEach((p, i) => (p.dataset.active = String(DL_FORMATS[i].id === fmt)));
+  }
+
+  private async refreshHelperBadge(): Promise<boolean> {
+    const res = await sendToBackground({ type: 'vv:companion-ping' });
+    if (res.ok) {
+      this.helperBadge.dataset.state = 'online';
+      this.helperBadge.textContent = '● Helper ready';
+      this.dlSetupBtn.hidden = true;
+      return true;
+    }
+    this.helperBadge.dataset.state = 'offline';
+    this.helperBadge.textContent = '● Helper offline';
+    return false;
+  }
+
+  private async checkHelperOrOpenSetup(): Promise<void> {
+    const online = await this.refreshHelperBadge();
+    if (online) this.toast('Local yt-dlp helper is online and ready!');
+    else void sendToBackground({ type: 'vv:open-dashboard', path: '/helper' });
+  }
+
   private syncDownload(): void {
     const { url, kind } = this.resolveSource();
-    this.srcLabel.textContent = kind === 'none' ? 'No direct source found — try the local helper.' : kind === 'blob' ? `${url} (stream)` : (url ?? '');
-    this.srcLabel.title = url ?? '';
+    if (kind === 'direct') {
+      this.srcLabel.textContent = url ?? '';
+    } else if (kind === 'blob') {
+      this.srcLabel.textContent = `Adaptive stream (${location.hostname}) · auto yt-dlp`;
+    } else {
+      this.srcLabel.textContent = 'Stream source · handled via yt-dlp';
+    }
+    this.srcLabel.title = url ?? location.href;
+    void this.refreshHelperBadge();
   }
 
   private syncSaveMode(): void {
@@ -403,14 +500,23 @@ export class VideoController {
   }
 
   private async download(): Promise<void> {
+    if (this.dlBusy) {
+      this.toast('A download is already in progress…');
+      return;
+    }
     const { url, kind } = this.resolveSource();
+    // If user explicitly asked for MP3 audio extraction, use yt-dlp helper
+    if (this.dlFormat === 'audio') {
+      await this.sendToHelper();
+      return;
+    }
     if (kind === 'direct' && url) {
       const res = await sendToBackground({ type: 'vv:download', url, filename: `${this.baseName()}.${this.extensionFor(url)}` });
       this.report(res, 'Download started');
       return;
     }
-    if (kind === 'blob' && url) {
-      // Plain Blob URLs can be fetched; MediaSource streams cannot (fragmented, segmented).
+    if (kind === 'blob' && url && !MSE_HOST_RE.test(location.hostname)) {
+      // Plain in-memory Blob URLs can be fetched; MSE streams (YouTube, Vimeo, etc.) route automatically to yt-dlp.
       try {
         const blob = await (await fetch(url)).blob();
         if (!blob.size) throw new Error('empty');
@@ -421,26 +527,107 @@ export class VideoController {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-        this.toast('Blob video saved to your default Downloads folder.');
+        this.toast('Blob video saved to your Downloads folder.');
         return;
       } catch {
-        this.toast('This is an adaptive stream (MSE). Use “Local helper” to grab it with yt-dlp.', 'error');
-        return;
+        // Fall through automatically to the yt-dlp local helper!
       }
     }
-    this.toast('No downloadable source found. Try the local helper (yt-dlp).', 'error');
+    await this.sendToHelper();
   }
 
   private async sendToHelper(): Promise<void> {
+    if (this.dlBusy) {
+      this.toast('A download is already in progress…');
+      return;
+    }
     const { url, kind } = this.resolveSource();
-    this.toast('Sending to local helper…');
+    this.dlBusy = true;
+    this.buttons.get('download')!.dataset.flag = 'true';
+    this.dlSetupBtn.hidden = true;
+    this.dlProgressWrap.hidden = false;
+    this.dlProgressFill.style.width = '6%';
+    this.dlProgressText.textContent = 'Connecting to yt-dlp helper…';
+
     const res = await sendToBackground({
       type: 'vv:companion',
       pageUrl: location.href,
       title: document.title,
+      format: this.dlFormat,
       mediaUrl: kind === 'direct' ? (url ?? undefined) : undefined,
     });
-    this.report(res, 'Sent to local helper');
+
+    if (!res.ok) {
+      this.dlBusy = false;
+      this.buttons.get('download')!.dataset.flag = 'false';
+      this.dlProgressWrap.hidden = true;
+      if (res.helperOffline) {
+        this.helperBadge.dataset.state = 'offline';
+        this.helperBadge.textContent = '● Helper offline';
+        this.dlSetupBtn.hidden = false;
+      }
+      this.toast(res.error ?? 'Failed to start download.', 'error');
+      return;
+    }
+
+    this.helperBadge.dataset.state = 'online';
+    this.helperBadge.textContent = '● Helper ready';
+    const jobId = typeof res.jobId === 'string' ? res.jobId : null;
+    if (!jobId) {
+      this.dlBusy = false;
+      this.buttons.get('download')!.dataset.flag = 'false';
+      this.dlProgressFill.style.width = '100%';
+      this.dlProgressText.textContent = String(res.message ?? 'Sent to local helper');
+      this.toast(String(res.message ?? 'Sent to local helper'));
+      return;
+    }
+
+    this.dlProgressFill.style.width = '12%';
+    this.dlProgressText.textContent = 'Preparing stream…';
+    this.pollHelperJob(jobId);
+  }
+
+  private pollHelperJob(jobId: string): void {
+    window.clearTimeout(this.dlTimer);
+    this.dlTimer = window.setTimeout(async () => {
+      if (!this.dlBusy) return;
+      const res = await sendToBackground({
+        type: 'vv:companion-job',
+        jobId,
+        title: this.baseName(),
+      });
+      if (!res.ok) {
+        this.dlBusy = false;
+        this.buttons.get('download')!.dataset.flag = 'false';
+        this.dlProgressWrap.hidden = true;
+        this.toast(res.error ?? 'yt-dlp download failed.', 'error');
+        return;
+      }
+      const status = String(res.status ?? 'downloading');
+      if (status === 'completed') {
+        this.dlBusy = false;
+        this.buttons.get('download')!.dataset.flag = 'false';
+        this.dlProgressFill.style.width = '100%';
+        const msg = String(res.message ?? 'Download complete!');
+        this.dlProgressText.textContent = `✓ ${msg}`;
+        this.toast(msg);
+        window.setTimeout(() => {
+          if (!this.dlBusy) this.dlProgressWrap.hidden = true;
+        }, 4500);
+        return;
+      }
+      const pct = typeof res.percent === 'number' ? clamp(res.percent, 8, 99) : 15;
+      this.dlProgressFill.style.width = `${pct}%`;
+      if (status === 'merging') {
+        this.dlProgressText.textContent = 'Merging HD video & audio (ffmpeg)…';
+      } else {
+        const parts = [`Downloading ${Math.round(pct)}%`];
+        if (res.speed) parts.push(String(res.speed));
+        if (res.eta) parts.push(`ETA ${String(res.eta)}`);
+        this.dlProgressText.textContent = parts.join(' · ');
+      }
+      this.pollHelperJob(jobId);
+    }, 800);
   }
 
   // ───────────────────────────── 2. speed ─────────────────────────────

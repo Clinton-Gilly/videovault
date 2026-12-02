@@ -20,7 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   saveMode: 'auto',
   subfolder: 'VideoVault',
   autoHide: true,
-  companionUrl: 'http://localhost:8765/download',
+  companionUrl: 'http://127.0.0.1:8765/download',
 };
 
 export async function getSettings(): Promise<Settings> {

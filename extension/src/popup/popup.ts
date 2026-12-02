@@ -107,6 +107,7 @@ async function init() {
   );
 
   void refreshTabStatus();
+  void ping();
 }
 
 void init();

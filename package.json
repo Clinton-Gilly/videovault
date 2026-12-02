@@ -8,6 +8,7 @@
     "build:extension": "npm --prefix extension run build",
     "zip:extension": "npm --prefix extension run zip",
     "typecheck:extension": "npm --prefix extension run typecheck",
+    "start:helper": "python helper/videovault_helper.py",
     "dev:web": "npm --prefix web run dev",
     "build:web": "npm --prefix web run build",
     "lint:web": "npm --prefix web run lint",

@@ -7,10 +7,13 @@ export interface Rect {
   height: number;
 }
 
+export type HelperFormat = '1080' | 'mp4' | 'best' | '720' | 'audio';
+
 export type VVMessage =
   | { type: 'vv:download'; url: string; filename: string }
   | { type: 'vv:screenshot'; filename: string; dataUrl?: string; rect?: Rect; dpr?: number }
-  | { type: 'vv:companion'; pageUrl: string; title: string; mediaUrl?: string }
+  | { type: 'vv:companion'; pageUrl: string; title: string; format?: HelperFormat; mediaUrl?: string }
+  | { type: 'vv:companion-job'; jobId: string; title: string }
   | { type: 'vv:companion-ping' }
   | { type: 'vv:open-dashboard'; path?: string }
   | { type: 'vv:status' };

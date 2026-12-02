@@ -48,6 +48,10 @@ button:disabled {
   opacity: 0.45;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 svg {
   display: block;
   flex-shrink: 0;
@@ -175,6 +179,23 @@ svg {
   }
   .vv-src {
     @apply mt-1 truncate rounded-lg bg-black/30 px-2 py-1 font-mono text-[10px] text-cyan-200/90;
+  }
+  .vv-badge {
+    @apply inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/80 transition;
+  }
+  .vv-badge[data-state='online'] {
+    @apply border-emerald-400/40 bg-emerald-400/15 text-emerald-200;
+  }
+  .vv-badge[data-state='offline'] {
+    @apply border-amber-400/40 bg-amber-400/15 text-amber-200;
+  }
+  .vv-dl-bar {
+    @apply mt-2.5 rounded-xl border border-white/10 bg-black/35 p-2;
+  }
+  .vv-dl-fill {
+    @apply h-2 rounded-full transition-all duration-300;
+    background: linear-gradient(90deg, #22d3ee, #8b5cf6, #fb7185, #fbbf24);
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
   }
 
   .vv-range {

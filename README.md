@@ -5,6 +5,7 @@
 | Workspace | Stack | What it is |
 | --- | --- | --- |
 | [`/extension`](extension) | TypeScript · Tailwind CSS 3 · esbuild | The Chrome extension (content script overlay, service worker, popup) |
+| [`/helper`](helper) | Python 3 · `yt-dlp` · `ffmpeg` | Local loopback companion server (`127.0.0.1:8765`) for YouTube/MSE streams |
 | [`/web`](web) | Next.js 16 (App Router) · Tailwind CSS 4 · Lucide | Landing page, live sandbox, install guide, local helper generator |
 
 ## Extension features
